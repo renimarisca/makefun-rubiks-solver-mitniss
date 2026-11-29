@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bitboard Zobrist MITM + NISS Domino Beam — i001 Showcase</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #F6F4EE; color: #18181B; font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+  body { width: 1024px; height: 1024px; overflow: hidden; }
+  .shot { display: none; width: 1024px; height: 1024px; padding: 22px 32px; }
+  .shot.active { display: flex; flex-direction: column; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; border: 2px solid #18181B; background: #18181B; color: #F6F4EE; padding: 10px 14px; flex: none; }
+  .topbar .t { font-size: 15px; font-weight: 700; letter-spacing: 1px; }
+  .topbar .chip { background: #FF4F00; color: #fff; padding: 4px 10px; font-size: 13px; font-weight: 700; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 18px 0 6px; }
+  h1 .org { color: #FF4F00; } h1 .blu { color: #2563EB; }
+  .sub { font-size: 14px; line-height: 1.5; margin-bottom: 14px; }
+  .banner { border: 2px solid #18181B; background: #fff; padding: 14px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; position: relative; margin-top: 20px; flex: none; }
+  .banner .lbl { font-size: 11px; letter-spacing: 2px; color: #666; }
+  .banner .val { font-size: 17px; font-weight: 700; word-break: break-all; }
+  .banner .val.small { font-size: 13px; font-weight: 400; line-height: 1.6; }
+  .stamp { position: absolute; right: 14px; top: -14px; background: #FF4F00; color: #fff; border: 2px solid #18181B; padding: 6px 12px; font-size: 14px; font-weight: 700; transform: rotate(2deg); box-shadow: 4px 4px 0 #18181B; }
+  .duals { display: flex; gap: 24px; margin-top: 18px; flex: 1; min-height: 0; }
+  .cubebox { flex: 1; border: 2px solid #18181B; background: #fff; padding: 12px; text-align: center; display: flex; flex-direction: column; }
+  .cubebox .cap { font-size: 13px; font-weight: 700; letter-spacing: 2px; margin-bottom: 8px; flex: none; }
+  .cubebox .iso { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .cubebox .cap.org { color: #FF4F00; } .cubebox .cap.blu { color: #2563EB; }
+  .netwrap { border: 2px solid #18181B; background: #fff; padding: 12px 16px; margin-top: 14px; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; }
+  .netwrap h2, .sec h2 { font-size: 16px; letter-spacing: 2px; margin-bottom: 10px; }
+  .legend { display: flex; gap: 14px; margin-top: 12px; font-size: 12px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .sw { width: 14px; height: 14px; border: 2px solid #18181B; display: inline-block; }
+  .ribbon { display: flex; gap: 0; margin-top: 16px; align-items: stretch; }
+  .stage { flex: 1; border: 2px solid #18181B; background: #fff; padding: 14px; }
+  .stage + .stage { border-left: none; }
+  .stage .nm { font-size: 13px; letter-spacing: 2px; font-weight: 700; }
+  .stage.org .nm { color: #FF4F00; } .stage.blu .nm { color: #2563EB; }
+  .stage .mv { font-size: 15px; font-weight: 700; margin-top: 8px; line-height: 1.7; word-break: break-all; }
+  .stage .ct { font-size: 12px; color: #666; margin-top: 6px; }
+  .arrow { align-self: center; font-size: 26px; font-weight: 700; padding: 0 10px; }
+  .cancel { margin-top: 12px; border: 2px solid #18181B; background: #18181B; color: #F6F4EE; padding: 10px 14px; font-size: 14px; }
+  .cancel b { color: #FF4F00; }
+  .film { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; flex: 1; min-height: 0; align-content: center; }
+  .cell { border: 2px solid #18181B; background: #fff; padding: 6px; text-align: center; }
+  .cell .mv { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; background: #fff; }
+  th, td { border: 2px solid #18181B; padding: 9px 10px; font-size: 14px; text-align: left; }
+  th { background: #18181B; color: #F6F4EE; font-size: 12px; letter-spacing: 1px; }
+  tr.hl td { background: #FFE8DF; font-weight: 700; }
+  td.num, th.num { text-align: right; }
+  .foot { margin-top: 16px; border: 2px solid #18181B; padding: 12px 14px; font-size: 13px; line-height: 1.7; background: #fff; }
+  .foot b { color: #FF4F00; }
+  .nav { margin-top: 14px; font-size: 12px; color: #666; }
+  .nav b { color: #18181B; }
+</style>
+</head>
+<body>
+<!-- SHOT 1 : scorecard + dual isometric -->
+<section class="shot" id="shot1">
+  <div class="topbar"><span class="t">RUBIK'S CUBE SOLVER — MAKE.FUN 29 NOV 2026</span><span class="chip">PRACTICE SCORE 619,287</span></div>
+  <h1><span class="org">Bitboard Zobrist MITM</span> + <span class="blu">NISS Domino Beam</span> Solver</h1>
+  <p class="sub">Showcase instance <b>i001</b> — the highest-scoring practice cube. Solved by a NISS beam prefix into the Domino subgroup, then a Domino MITM tail. Every candidate replay-verified on the bitboard and by an independent checker.</p>
+  <div class="banner">
+    <div class="stamp">VERIFIED SOLVED &bull; 16 MOVES (2 OVER PAR)</div>
+    <div><div class="lbl">INPUT SCRAMBLE (54 FACELETS)</div><div class="val small">LDDUULLLRUFFRRDBBDBDBUFFDFDFDLBDRFUBURULLBRLRLRFBBURFU</div></div>
+    <div><div class="lbl">SOLUTION</div><div class="val small">B2 U B2 L D L2 U2 B L2 B2 D2 B2 F2 D' F2 D2</div></div>
+    <div><div class="lbl">PAR TARGET (SCRAMBLE L=16 &minus; 2)</div><div class="val">14 moves</div></div>
+    <div><div class="lbl">SOLUTION LENGTH</div><div class="val">16 moves</div></div>
+    <div><div class="lbl">CHECKER POINTS (KIT CHECK.MJS)</div><div class="val">812.5 / 1000</div></div>
+    <div><div class="lbl">SOLVER PATH</div><div class="val small">beam+mitm &mdash; NISS Beam &times;9 + Domino MITM &times;10</div></div>
+  </div>
+  <div class="duals">
+    <div class="cubebox"><div class="cap org">SCRAMBLED &mdash; AS DRAWN</div><div class="iso" id="isoScrambled"></div></div>
+    <div class="cubebox"><div class="cap blu">SOLVED &mdash; AFTER 16 MOVES</div><div class="iso" id="isoSolved"></div></div>
+  </div>
+  <p class="nav"><b>SHOT 1/4</b> &nbsp; scorecard + isometric &nbsp;|&nbsp; #shot2 net &nbsp; #shot3 decomposition &nbsp; #shot4 results table</p>
+</section>
+
+<!-- SHOT 2 : 2D net -->
+<section class="shot" id="shot2">
+  <div class="topbar"><span class="t">RUBIK'S CUBE SOLVER — MAKE.FUN 29 NOV 2026</span><span class="chip">PRACTICE SCORE 619,287</span></div>
+  <h1>2D Net &mdash; <span class="org">i001</span> Scrambled</h1>
+  <p class="sub">All 54 facelets in Kociemba order (U, R, F, D, L, B). Centres never move: U white, R red, F green, D yellow, L orange, B blue.</p>
+  <div class="netwrap"><h2>SCRAMBLED NET &mdash; LDDUULLLRUFFRRDBBDBDBUFFDFDFDLBDRFUBURULLBRLRLRFBBURFU</h2><div id="netScrambled"></div>
+    <div class="legend"><span><i class="sw" style="background:#FFFFFF"></i>U — Up (white)</span><span><i class="sw" style="background:#E53935"></i>R — Right (red)</span><span><i class="sw" style="background:#43A047"></i>F — Front (green)</span><span><i class="sw" style="background:#FDD835"></i>D — Down (yellow)</span><span><i class="sw" style="background:#FB8C00"></i>L — Left (orange)</span><span><i class="sw" style="background:#1E88E5"></i>B — Back (blue)</span></div>
+  </div>
+  <div class="netwrap"><h2>SOLVED NET &mdash; FOR COMPARISON</h2><div id="netSolved"></div></div>
+  <p class="nav"><b>SHOT 2/4</b> &nbsp; 2D net (54 facelets) &nbsp;|&nbsp; #shot1 scorecard &nbsp; #shot3 decomposition &nbsp; #shot4 results table</p>
+</section>
+
+<!-- SHOT 3 : decomposition + filmstrip -->
+<section class="shot" id="shot3">
+  <div class="topbar"><span class="t">RUBIK'S CUBE SOLVER — MAKE.FUN 29 NOV 2026</span><span class="chip">PRACTICE SCORE 619,287</span></div>
+  <h1>Decomposition &mdash; <span class="blu">How 16 Moves Happen</span></h1>
+  <p class="sub">The solver's real stage list for i001. Stage 1 beams a prefix into the Domino subgroup (G1); Stage 2 solves inside G1 with the MITM table. Same-face neighbours cancel algebraically: 9 + 10 = 19 raw moves &rarr; <b>16</b>.</p>
+  <div class="ribbon">
+    <div class="stage org"><div class="nm">STAGE 1 &mdash; NISS BEAM</div><div class="mv">B2 U B2 L D L2 U2 B' U'</div><div class="ct">9 moves &mdash; prefix into the Domino subgroup</div></div>
+    <div class="arrow">&rarr;</div>
+    <div class="stage blu"><div class="nm">STAGE 2 &mdash; DOMINO MITM</div><div class="mv">U B2 L2 B2 D2 B2 F2 D' F2 D2</div><div class="ct">10 moves &mdash; Domino tail, depth-7 table + DFS</div></div>
+  </div>
+  <div class="cancel">Raw stages: <b>9 + 10 = 19</b> moves &nbsp;&rarr;&nbsp; algebraic cancellation at the join (U&prime; + U, B&prime; + B2 &rarr; B) &nbsp;&rarr;&nbsp; <b>FINAL 16 MOVES</b> &nbsp;&mdash;&nbsp; B2 U B2 L D L2 U2 B L2 B2 D2 B2 F2 D' F2 D2</div>
+  <div class="film" id="filmstrip"></div>
+  <p class="nav"><b>SHOT 3/4</b> &nbsp; decomposition ribbon + filmstrip (16 mini-nets = 16 moves) &nbsp;|&nbsp; #shot1 scorecard &nbsp; #shot2 net &nbsp; #shot4 results table</p>
+</section>
+
+<!-- SHOT 4 : results table -->
+<section class="shot" id="shot4">
+  <div class="topbar"><span class="t">RUBIK'S CUBE SOLVER — MAKE.FUN 29 NOV 2026</span><span class="chip">PRACTICE SCORE 619,287</span></div>
+  <h1>Practice Results &mdash; <span class="org">10 / 10 Solved</span></h1>
+  <p class="sub">Full practice set, scored by the kit scorer (program/scorer/score.ts + checker/check.mjs). Deterministic: two runs write byte-identical outputs. Wall time 24.8 s local (60 s wall).</p>
+  <table>
+    <tr><th>INSTANCE</th><th class="num">SCRAMBLE L</th><th class="num">PAR</th><th class="num">MOVES</th><th class="num">POINTS / 1000</th><th>SOLUTION</th></tr>
+    <tr class="hl"><td>i001</td><td class="num">16</td><td class="num">14</td><td class="num">16</td><td class="num">812.5</td><td style="font-size:12px">B2 U B2 L D L2 U2 B L2 B2 D2 B2 F2 D' F2 D2</td></tr><tr><td>i002</td><td class="num">17</td><td class="num">15</td><td class="num">21</td><td class="num">608.163</td><td style="font-size:12px">R2 B2 R2 U' D2 F2 D L2 R2 D2 R2 F' R F D R' D2 U' L' B F</td></tr><tr><td>i003</td><td class="num">16</td><td class="num">14</td><td class="num">21</td><td class="num">555.556</td><td style="font-size:12px">U' F2 R2 U' D F2 R2 U R2 U R D2 F L2 B F' U L' U B2 F</td></tr><tr><td>i004</td><td class="num">16</td><td class="num">14</td><td class="num">21</td><td class="num">555.556</td><td style="font-size:12px">R2 U L U2 B' U' D' B2 R L' B L2 U R2 D2 U' B2 D' B2 F2 U'</td></tr><tr><td>i005</td><td class="num">18</td><td class="num">16</td><td class="num">21</td><td class="num">664.399</td><td style="font-size:12px">R2 B2 U F2 U' L2 U2 B2 R2 U' F2 D R' B2 U' B R' D' U' R D2</td></tr><tr><td>i006</td><td class="num">16</td><td class="num">14</td><td class="num">20</td><td class="num">592</td><td style="font-size:12px">B' R F D B' U2 F' R U2 F' B2 U D2 R2 B2 F2 U' F2 U2 B2</td></tr><tr><td>i007</td><td class="num">16</td><td class="num">14</td><td class="num">22</td><td class="num">523.967</td><td style="font-size:12px">R2 U' F2 D' B2 D' B2 F2 U' L2 D' B' R2 D' L' U2 B' L F L' D2 L'</td></tr><tr><td>i008</td><td class="num">17</td><td class="num">15</td><td class="num">21</td><td class="num">608.163</td><td style="font-size:12px">D' R' D' F2 R' U' L' F' L B' D' L2 U L2 D' R2 D' R2 U F2 D'</td></tr><tr><td>i009</td><td class="num">18</td><td class="num">16</td><td class="num">21</td><td class="num">664.399</td><td style="font-size:12px">F2 B2 R2 D R2 B2 L2 U2 R2 F2 L F' R B' D' L2 B' F' L B U'</td></tr><tr><td>i010</td><td class="num">17</td><td class="num">15</td><td class="num">21</td><td class="num">608.163</td><td style="font-size:12px">D R2 B D2 R' F2 L B' D' L U2 R2 L2 D' L2 B2 D' F2 R2 F2 L2</td></tr>
+  </table>
+  <div class="foot">Practice score <b>619,287</b> (passed 1, answered 10/10) &mdash; house baseline two-phase 1.0.0 is <b>564,967</b> (21&ndash;22 moves), so this entry beats it by <b>+54,320</b>. Method: bitboard Zobrist MITM (Tier-1 G0 depth 5) + NISS Domino beam (W 5,000, late 15,000) + Domino MITM (depth 7, 2^20 slots) + IDA* fallback floor. No wall-clock cutoffs; all limits are counts, so two runs are byte-identical.</div>
+  <p class="nav"><b>SHOT 4/4</b> &nbsp; results table &nbsp;|&nbsp; #shot1 scorecard &nbsp; #shot2 net &nbsp; #shot3 decomposition</p>
+</section>
+
+<script>
+const DATA = {"showcase":{"id":"i001","scramble":"LDDUULLLRUFFRRDBBDBDBUFFDFDFDLBDRFUBURULLBRLRLRFBBURFU","par":14,"L":16,"solution":"B2 U B2 L D L2 U2 B L2 B2 D2 B2 F2 D' F2 D2","moves":16,"points":812.5,"source":"beam+mitm","stages":[{"name":"NISS Beam","moves":"B2 U B2 L D L2 U2 B' U'","len":9},{"name":"Domino MITM","moves":"U B2 L2 B2 D2 B2 F2 D' F2 D2","len":10}],"states":["LDDUULLLRUFFRRDBBDBDBUFFDFDFDLBDRFUBURULLBRLRLRFBBURFU","BUFUULLLRUFRRRLBBUBDBUFFDFDFDLBDRDDLDRUDLBFLRUFRUBBFRL","LUBLUURLFUFRRRLBBUUFRUFFDFDFDLBDRDDLBDBDLBFLRDRUUBBFRL","LDDLUURLFUFFRRDBBBUFRUFFDFDFDLBDRBULUDBLLBRLRLRFBBUURD","DDDUUUFLFUFFRRDBBBLFRLFFRFDUDLUDRDULRLULLDRBBLRBBBBURF","DDDUUUFLFUFFRRDRFDLFRLFFRBBDUUUDDLRLRLULLDURFLRBBBBBBB","DDDUUULLFUFFRRDRFDBFRBFFBBBDUUUDDFRLFRUDLLULRLRRBBLBBL","FLLUUUDDDFRURRDRFDLRRBFFBBBDUUUDDFRLUFFDLLULRBFRBBLBBL","UDDUUUDDDFRLRRRRFFLRRBFFBBBDUUUDDUDULFFLLLFLRBBBBBFLLR","DDDUUUUDDFRLRRRRFFRRRFFFBBBUUUUDDDDURLFLLLFFLBBBBBBLLL","UDDUUUUDDFRFRRLRFRRRRFFFBBBUUUUDDDDDFLFRLLLFLLLLBBBBBB","UDDUUUUDDFRFRRLLFLRRRFFFBBBDDDDDUUUUFLFRLLRFRLLLBBBBBB","UUUUUUUDDFRRRRRLFFRRRFFFBBBDDDDDUDDULLFLLLFFRBBBBBBLLL","UUUUUUDDDRRRLRRFFFBBBFFFRRRDDUDDUDDULLLLLRFFFBBBBBBLLL","UUUUUUDDDRRRLRRLLLBBBFFFFFFUUUDDDDDDLLLLLRRRRBBBBBBFFF","UUUUUUUUURRRRRRLLLFFFFFFBBBDDDDDDDDDLLLLLLRRRBBBBBBFFF","UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB"]},"table":[{"id":"i001","par":14,"L":16,"moves":16,"points":812.5,"solution":"B2 U B2 L D L2 U2 B L2 B2 D2 B2 F2 D' F2 D2"},{"id":"i002","par":15,"L":17,"moves":21,"points":608.163,"solution":"R2 B2 R2 U' D2 F2 D L2 R2 D2 R2 F' R F D R' D2 U' L' B F"},{"id":"i003","par":14,"L":16,"moves":21,"points":555.556,"solution":"U' F2 R2 U' D F2 R2 U R2 U R D2 F L2 B F' U L' U B2 F"},{"id":"i004","par":14,"L":16,"moves":21,"points":555.556,"solution":"R2 U L U2 B' U' D' B2 R L' B L2 U R2 D2 U' B2 D' B2 F2 U'"},{"id":"i005","par":16,"L":18,"moves":21,"points":664.399,"solution":"R2 B2 U F2 U' L2 U2 B2 R2 U' F2 D R' B2 U' B R' D' U' R D2"},{"id":"i006","par":14,"L":16,"moves":20,"points":592,"solution":"B' R F D B' U2 F' R U2 F' B2 U D2 R2 B2 F2 U' F2 U2 B2"},{"id":"i007","par":14,"L":16,"moves":22,"points":523.967,"solution":"R2 U' F2 D' B2 D' B2 F2 U' L2 D' B' R2 D' L' U2 B' L F L' D2 L'"},{"id":"i008","par":15,"L":17,"moves":21,"points":608.163,"solution":"D' R' D' F2 R' U' L' F' L B' D' L2 U L2 D' R2 D' R2 U F2 D'"},{"id":"i009","par":16,"L":18,"moves":21,"points":664.399,"solution":"F2 B2 R2 D R2 B2 L2 U2 R2 F2 L F' R B' D' L2 B' F' L B U'"},{"id":"i010","par":15,"L":17,"moves":21,"points":608.163,"solution":"D R2 B D2 R' F2 L B' D' L U2 R2 L2 D' L2 B2 D' F2 R2 F2 L2"}],"score":619287,"passed":1,"answered":10};
+const COLORS = {"U":"#FFFFFF","R":"#E53935","F":"#43A047","D":"#FDD835","L":"#FB8C00","B":"#1E88E5"};
+const S = DATA.showcase;
+// --- hash routing: exactly one shot visible ---
+function showShot() {
+  const h = (location.hash || '#shot1').replace('#', '');
+  document.querySelectorAll('.shot').forEach((el) => el.classList.toggle('active', el.id === h));
+}
+window.addEventListener('hashchange', showShot);
+// --- isometric cube (dimetric): U top, F front-left, R front-right ---
+function isoCube(facelets, size) {
+  const s = size, u = [0.866 * s, 0.5 * s], v = [-0.866 * s, 0.5 * s], d = [0, s];
+  const W = Math.ceil(6 * 0.866 * s) + 4, H = Math.ceil(6 * s) + 4;
+  const ox = W / 2, oy = 6; // back corner
+  const cell = (px, py, col) => {
+    const x = ox + px, y = oy + py;
+    return '<polygon points="' + x + ',' + y + ' ' + (x + u[0]) + ',' + (y + u[1]) + ' ' + (x + u[0] + v[0]) + ',' + (y + u[1] + v[1]) + ' ' + (x + v[0]) + ',' + (y + v[1]) + '" fill="' + col + '" stroke="#18181B" stroke-width="1.5"/>';
+  };
+  // top face U (indices 0..8): back corner + c*u + r*v ; r=0 back row, c=0 left col
+  let out = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    const px = c * u[0] + r * v[0], py = c * u[1] + r * v[1];
+    out += cell(px, py, COLORS[facelets[r * 3 + c]]);
+  }
+  // front face F (indices 18..26): top edge left corner -> front corner (direction u), then down
+  const leftX = 3 * v[0], leftY = 3 * v[1]; // left corner relative to back corner
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    const px = leftX + c * u[0], py = leftY + c * u[1] + r * d[1];
+    const x = ox + px, y = oy + py;
+    out += '<polygon points="' + x + ',' + y + ' ' + (x + u[0]) + ',' + (y + u[1]) + ' ' + (x + u[0]) + ',' + (y + u[1] + d[1]) + ' ' + x + ',' + (y + d[1]) + '" fill="' + COLORS[facelets[18 + r * 3 + c]] + '" stroke="#18181B" stroke-width="1.5"/>';
+  }
+  // right face R (indices 9..17): top edge front corner -> right corner (direction -v), then down
+  const frontX = 3 * u[0] + 3 * v[0], frontY = 3 * u[1] + 3 * v[1]; // front corner
+  const w = [-v[0], -v[1]]; // toward right corner (right-up)
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    const px = frontX + c * w[0], py = frontY + c * w[1] + r * d[1];
+    const x = ox + px, y = oy + py;
+    out += '<polygon points="' + x + ',' + y + ' ' + (x + w[0]) + ',' + (y + w[1]) + ' ' + (x + w[0]) + ',' + (y + w[1] + d[1]) + ' ' + x + ',' + (y + d[1]) + '" fill="' + COLORS[facelets[9 + r * 3 + c]] + '" stroke="#18181B" stroke-width="1.5"/>';
+  }
+  return out + '</svg>';
+}
+// --- 2D net (cross layout), cell px ---
+function net(facelets, px) {
+  const pos = { U: [3, 0], L: [0, 3], F: [3, 3], R: [6, 3], B: [9, 3], D: [3, 6] };
+  const order = ['U', 'R', 'F', 'D', 'L', 'B'];
+  const W = 12 * px, H = 9 * px;
+  let out = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
+  for (const f of order) {
+    const base = order.indexOf(f) * 9, ox = pos[f][0] * px, oy = pos[f][1] * px;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      out += '<rect x="' + (ox + c * px) + '" y="' + (oy + r * px) + '" width="' + px + '" height="' + px + '" fill="' + COLORS[facelets[base + r * 3 + c]] + '" stroke="#18181B" stroke-width="1.5"/>';
+    }
+  }
+  return out + '</svg>';
+}
+const SOLVED = 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB';
+document.getElementById('isoScrambled').innerHTML = isoCube(S.scramble, 56);
+document.getElementById('isoSolved').innerHTML = isoCube(SOLVED, 56);
+document.getElementById('netScrambled').innerHTML = net(S.scramble, 34);
+document.getElementById('netSolved').innerHTML = net(SOLVED, 34);
+// --- filmstrip: 16 mini-nets, one per solution move ---
+const moves = S.solution.split(' ');
+const film = document.getElementById('filmstrip');
+S.states.slice(1).forEach((st, i) => {
+  const div = document.createElement('div');
+  div.className = 'cell';
+  div.innerHTML = '<div class="mv">' + (i + 1) + '. ' + moves[i] + '</div>' + net(st, 9);
+  film.appendChild(div);
+});
+showShot();
+</script>
+</body>
+</html>
